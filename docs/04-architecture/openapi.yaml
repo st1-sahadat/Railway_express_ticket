@@ -1,0 +1,403 @@
+openapi: 3.1.0
+info:
+  title: Railway Ticket Booking API
+  version: 0.1.0
+  description: REST API for Railway Ticket Booking MVP (proposed, pending approval)
+servers:
+  - url: /api/v1
+paths:
+  /auth/register:
+    post:
+      summary: Register passenger
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+  /auth/login:
+    post:
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/me:
+    get:
+      summary: Current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+  /stations:
+    get:
+      summary: List stations
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Create station (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Created
+  /trains:
+    get:
+      summary: List trains
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Create train (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Created
+  /routes:
+    get:
+      summary: List routes
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Create route (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Created
+  /runs:
+    get:
+      summary: List train runs
+      parameters:
+        - name: date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: routeId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+    post:
+      summary: Create run (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Created
+  /search/trains:
+    get:
+      summary: Search trains
+      parameters:
+        - name: origin
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: destination
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: OK
+  /runs/{id}/seats:
+    get:
+      summary: Seat availability for a run
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+  /holds:
+    post:
+      summary: Create seat hold
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateHoldRequest"
+      responses:
+        "201":
+          description: Created
+        "409":
+          description: Seats unavailable
+        "410":
+          description: Expired
+  /bookings:
+    post:
+      summary: Create booking from hold
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookingRequest"
+      responses:
+        "201":
+          description: Created
+        "409":
+          description: Conflict
+        "410":
+          description: Hold expired
+    get:
+      summary: List bookings
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+  /bookings/{id}:
+    get:
+      summary: Get booking
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /bookings/{id}/cancel:
+    post:
+      summary: Cancel booking
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /payments:
+    post:
+      summary: Simulate payment
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentRequest"
+      responses:
+        "200":
+          description: OK
+        "409":
+          description: Duplicate/conflict
+  /bookings/{id}/ticket:
+    get:
+      summary: Get ticket
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+  /admin/bookings:
+    get:
+      summary: List all bookings (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+  /admin/holds:
+    get:
+      summary: List holds (admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: OK
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        token:
+          type: string
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        role:
+          type: string
+          enum: [passenger, admin]
+    CreateHoldRequest:
+      type: object
+      required: [runId, seatIds]
+      properties:
+        runId:
+          type: string
+          format: uuid
+        seatIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+    CreateBookingRequest:
+      type: object
+      required: [holdId]
+      properties:
+        holdId:
+          type: string
+          format: uuid
+    PaymentRequest:
+      type: object
+      required: [bookingId, amount]
+      properties:
+        bookingId:
+          type: string
+          format: uuid
+        amount:
+          type: number
+          minimum: 0
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: object
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: Forbidden
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
